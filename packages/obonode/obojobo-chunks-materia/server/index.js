@@ -271,18 +271,6 @@ if (config.materiaLtiVersion === '1.3') {
 				<script>document.getElementById('form').submit()</script>
 				</body></html>`)
 		})
-
-	// this might make more sense somewhere else, but currently it only matters for the materia integration
-	router.route('/.well-known/jwks.json').get(async (req, res) => {
-		const key = await jose.JWK.asKey(config.oboPrivateRsaKey, 'pem')
-
-		const jwk = key.toJSON()
-		jwk.use = 'sig'
-		jwk.alg = 'RS256'
-		jwk.kid = config.oboJwtKey
-
-		res.json({ keys: [jwk] })
-	})
 } else if (config.materiaLtiVersion === '1.1') {
 	// receives scores passed back from Materia
 	router

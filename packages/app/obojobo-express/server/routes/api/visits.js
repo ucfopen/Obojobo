@@ -77,6 +77,9 @@ router
 			})
 			.then(launchResult => {
 				launch = launchResult
+				if (req.currentVisit.is_preview === false && (!launch || !launch.id)) {
+					throw new Error('LTI launch not found for visit')
+				}
 				return insertEvent({
 					action: 'visit:start',
 					actorTime: new Date().toISOString(),
@@ -96,11 +99,8 @@ router
 					`VISIT: Start visit success for visitId="${req.currentVisit.id}", draftId="${req.currentDocument.draftId}", userId="${req.currentUser.id}"`
 				)
 
-				// Build lti data for return
-				const lti = { lis_outcome_service_url: null }
-				if (req.currentVisit.is_preview === false) {
-					lti.lis_outcome_service_url = launch.reqVars.lis_outcome_service_url
-				}
+				const lti = { id: null }
+				if (req.currentVisit.is_preview === false) lti.id = launch.id
 
 				// register a visitSessionId in the user's server side session
 				if (!req.session.visitSessions) req.session.visitSessions = {}

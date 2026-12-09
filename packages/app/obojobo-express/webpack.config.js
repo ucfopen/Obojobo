@@ -27,6 +27,7 @@ module.exports =
 				before: app => {
 					// add utilities for dev env (visit /dev)
 					require('./server/obo_express_dev')(app)
+					// require('./server/obo_express_dev_lti1p3')(app)
 					// add obojobo express server to webpack
 					require('./server/middleware.default')(app)
 				},

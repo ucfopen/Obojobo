@@ -3,6 +3,13 @@ const config = oboRequire('server/config')
 const ltiLaunch = oboRequire('server/express_lti_launch')
 const { requireCanViewEditor } = oboRequire('server/express_validators')
 
+const passLti13LaunchToProvider = (req, res, next) => {
+	if (typeof req.body?.id_token === 'string' && typeof req.body?.state === 'string') {
+		return next('route')
+	}
+	next()
+}
+
 // LTI Instructions
 // mounted as /lti/
 router.route('/').get((req, res) => {
@@ -42,7 +49,7 @@ router.route('/config.xml').get((req, res) => {
 // mounted as /lti/canvas/course_navigation
 router
 	.route('/canvas/course_navigation')
-	.post([ltiLaunch.courseNavlaunch, requireCanViewEditor])
+	.post([passLti13LaunchToProvider, ltiLaunch.courseNavlaunch, requireCanViewEditor])
 	.post((req, res) => res.redirect('/dashboard'))
 
 // route /lti/canvas/resource_selection moved to obojobo-module-selector

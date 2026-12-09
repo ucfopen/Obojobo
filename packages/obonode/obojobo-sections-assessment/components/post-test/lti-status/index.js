@@ -17,6 +17,8 @@ const UIStates = {
 	UI_RESYNCED: 'resynced'
 }
 
+const FALLBACK_EXTERNAL_SYSTEM_LABEL = 'your LMS'
+
 const FocusTargets = {
 	RESYNC_FAILED_DIALOG: 'resyncFailed',
 	COMPONENT: 'component'
@@ -95,7 +97,10 @@ class LTIStatus extends React.Component {
 		const networkState = lti ? lti.networkState : null
 		const resyncState = lti ? lti.resyncState : null
 		const isPreviewing = props.isPreviewing
-		const externalSystemLabel = props.externalSystemLabel
+		// AGS launches don't have an Outcomes service URL, so the legacy URL-derived label
+		// may be absent even though the assessment has an LTI score state.
+		const externalSystemLabel =
+			props.externalSystemLabel || (isLTIDataComplete ? FALLBACK_EXTERNAL_SYSTEM_LABEL : null)
 		const roundedAssessmentScore = Math.round(props.assessmentScore)
 
 		return {
@@ -112,7 +117,7 @@ class LTIStatus extends React.Component {
 	getUIState(ltiProps) {
 		if (
 			ltiProps.isPreviewing ||
-			!ltiProps.externalSystemLabel ||
+			(!ltiProps.externalSystemLabel && !ltiProps.isLTIDataComplete) ||
 			ltiProps.gradebookStatus === 'ok_no_outcome_service'
 		) {
 			return UIStates.UI_NOT_LTI

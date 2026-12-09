@@ -51,6 +51,7 @@ app.use(bodyParser.json())
 app.use(addMockPropsToReq)
 app.use('', oboRequire('server/express_response_decorator'))
 app.use('/', oboRequire('server/routes/lti')) // mounting under api so response_decorator assumes json content type
+app.post('/canvas/course_navigation', (req, res) => res.status(200).send('LTI 1.3 launch'))
 
 describe('lti route', () => {
 	beforeAll(() => {})
@@ -118,6 +119,16 @@ describe('lti route', () => {
 				expect(response.header['content-type']).toContain('text/html')
 				expect(response.statusCode).toBe(401)
 				expect(response.text).toBe('Not Authorized')
+			})
+	})
+
+	test('course_navigation passes LTI 1.3 launches through to the provider', () => {
+		return request(app)
+			.post('/canvas/course_navigation')
+			.send({ id_token: 'signed-id-token', state: 'signed-state' })
+			.then(response => {
+				expect(response.statusCode).toBe(200)
+				expect(response.text).toBe('LTI 1.3 launch')
 			})
 	})
 })

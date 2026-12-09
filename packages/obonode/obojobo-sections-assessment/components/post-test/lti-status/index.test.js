@@ -99,6 +99,28 @@ describe('LTIStatus', () => {
 		).toMatchSnapshot()
 	})
 
+	test('shows AGS failure and resend controls without an Outcomes hostname', () => {
+		const component = mount(
+			<LTIStatus ltiState={getLtiState(GRADEBOOK_STATUS_ERROR_STATE_UNKNOWN)} />
+		)
+
+		expect(component.text()).toContain('There was a problem sending your score to your LMS.')
+		expect(component.find('button').text()).toBe('Resend score')
+	})
+
+	test('shows a successful AGS status without an Outcomes hostname', () => {
+		const component = renderer.create(
+			<LTIStatus
+				ltiState={getLtiState(GRADEBOOK_STATUS_OK_GRADEBOOK_MATCHES_SCORE)}
+				assessmentScore={75}
+			/>
+		)
+
+		expect(component.root.findByProps({ className: 'is-synced' }).children.join('')).toContain(
+			'your LMS'
+		)
+	})
+
 	test('LTIStatus component with lti state GRADEBOOK_STATUS_ERROR_INVALID returns renderError', () => {
 		expect(
 			renderer.create(
@@ -528,9 +550,9 @@ describe('LTIStatus', () => {
 			expect(tc(0, 0, 0, NO_RSNC, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
 			expect(tc(0, 0, 0, RS_FAIL, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
 			expect(tc(0, 0, 0, RS_PASS, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, NO_RSNC, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, RS_FAIL, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, RS_PASS, GB_NULL_SCORE)).toBe(UIStates.UI_NOT_LTI)
+			expect(tc(0, 0, 1, NO_RSNC, GB_NULL_SCORE)).toBe(UIStates.UI_NO_SCORE_SENT)
+			expect(tc(0, 0, 1, RS_FAIL, GB_NULL_SCORE)).toBe(UIStates.UI_NO_SCORE_SENT)
+			expect(tc(0, 0, 1, RS_PASS, GB_NULL_SCORE)).toBe(UIStates.UI_NO_SCORE_SENT)
 			expect(tc(0, 1, 0, NO_RSNC, GB_NULL_SCORE)).toBe(UIStates.UI_ERROR)
 			expect(tc(0, 1, 0, RS_FAIL, GB_NULL_SCORE)).toBe(UIStates.UI_ERROR_RESYNC_FAILED)
 			expect(tc(0, 1, 0, RS_PASS, GB_NULL_SCORE)).toBe(UIStates.UI_ERROR)
@@ -553,9 +575,9 @@ describe('LTIStatus', () => {
 			expect(tc(0, 0, 0, NO_RSNC, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
 			expect(tc(0, 0, 0, RS_FAIL, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
 			expect(tc(0, 0, 0, RS_PASS, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, NO_RSNC, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, RS_FAIL, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
-			expect(tc(0, 0, 1, RS_PASS, GB_MATCHES)).toBe(UIStates.UI_NOT_LTI)
+			expect(tc(0, 0, 1, NO_RSNC, GB_MATCHES)).toBe(UIStates.UI_SYNCED)
+			expect(tc(0, 0, 1, RS_FAIL, GB_MATCHES)).toBe(UIStates.UI_SYNCED)
+			expect(tc(0, 0, 1, RS_PASS, GB_MATCHES)).toBe(UIStates.UI_RESYNCED)
 			expect(tc(0, 1, 0, NO_RSNC, GB_MATCHES)).toBe(UIStates.UI_ERROR)
 			expect(tc(0, 1, 0, RS_FAIL, GB_MATCHES)).toBe(UIStates.UI_ERROR_RESYNC_FAILED)
 			expect(tc(0, 1, 0, RS_PASS, GB_MATCHES)).toBe(UIStates.UI_ERROR)
