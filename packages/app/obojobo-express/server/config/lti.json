@@ -3,16 +3,38 @@
 		"keys":{
 			"testkey": "testsecret"
 		},
-		"usernameParam": "lis_person_sourcedid"
+		"ltiVersion": "1.3",
+		"usernameParam": "platform.lis.person_sourcedid",
+		"oboGuid": "obojobo.next.default.guid",
+		"oboJwtKey": "obojobo-jwt-key",
+		"oboLtiClientId": "1234",
+		"oboLtiUuid": "00000000-0000-0000-0000-000000000000",
+		"oboPrivateRsaKey": "rsakey",
+		"oboBasePublicUrl": "https://localhost:8080"
 	},
 	"test": {
 		"keys":{
 			"jesttestkey":"jesttestsecret"
 		},
-		"usernameParam": "lis_person_sourcedid"
+		"ltiVersion": "1.3",
+		"usernameParam": "platform.lis.person_sourcedid",
+		"oboGuid": "obojobo.next.default.guid",
+		"oboJwtKey": "obojobo-jwt-key",
+		"oboLtiClientId": "1234",
+		"oboLtiUuid": "00000000-0000-0000-0000-000000000000",
+		"oboPrivateRsaKey": "rsakey",
+		"oboBasePublicUrl": "https://localhost:8080"
 	},
 	"production":{
 		"keys": {"ENV": "OBO_LTI_KEYS_JSON"},
-		"usernameParam": {"ENV": "OBO_LTI_USERNAME_PARAM"}
+		"ltiVersion": {"ENV": "OBO_LTI_VERSION"},
+		"usernameParam": {"ENV": "OBO_LTI_USERNAME_PARAM"},
+		"oboGuid": {"ENV": "OBO_LTI_GUID"},
+		"oboJwtKey": {"ENV": "OBO_JWT_KEY"},
+		"oboLtiClientId": {"ENV": "OBO_LTI_CLIENTID"},
+		"oboLtiUuid": {"ENV": "OBO_LTI_UUID"},
+		"oboLtiDeploymentId": {"ENV": "OBO_LTI_DEPLOYMENTID"},
+		"oboPrivateRsaKey": {"ENV": "OBO_PRIVATE_RSA_KEY"},
+		"oboBasePublicUrl": {"ENV": "OBO_BASE_PUBLIC_URL"}
 	}
 }

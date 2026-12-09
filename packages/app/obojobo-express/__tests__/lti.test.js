@@ -1,5 +1,9 @@
 import lti from '../server/lti'
 
+let mockLti13Provider
+jest.mock('../server/lti1p3_provider', () => ({
+	getProvider: () => mockLti13Provider
+}))
 jest.mock('../server/db')
 jest.mock('uuid')
 jest.mock('../server/logger')
@@ -2612,5 +2616,433 @@ describe('lti', () => {
 				outcomeServiceURL: null
 			})
 		})
+	})
+
+	test('submits an LTI 1.3 assignment score through the launch line item', async () => {
+		const now = moment().toISOString()
+		const assessmentScore = {
+			id: 'assessment-score-id',
+			userId: 'user-id',
+			draftId: 'draft-id',
+			contentId: 'content-id',
+			assessmentId: 'assessment-id',
+			attemptId: 'attempt-id',
+			score: 80,
+			isPreview: false
+		}
+		db.one
+			.mockResolvedValueOnce(assessmentScore)
+			.mockResolvedValueOnce({ id: 'ags-score-record-id' })
+		db.oneOrNone.mockResolvedValueOnce(null).mockResolvedValueOnce({
+			id: 'launch-id',
+			data: {
+				obojoboLti1p3: {
+					launchContext: 'signed-launch-context',
+					lineItemId: null,
+					scoreImportable: true
+				},
+				'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+					lineitem: 'ags-line-item-id',
+					lineitems: 'https://canvas.example/line_items'
+				}
+			},
+			lti_key: 'canvas-client-id',
+			created_at: now,
+			draft_content_id: 'content-id'
+		})
+		insertEvent.mockResolvedValue(true)
+
+		const lineItem = { id: 'ags-line-item-id', scoreMaximum: 100 }
+		const submitScore = jest.fn().mockResolvedValue({})
+		const context = {
+			idToken: { services: { assignmentAndGrades: { lineItemId: lineItem.id } } },
+			grading: {
+				isAvailable: () => true,
+				getLineItemById: jest.fn().mockResolvedValue(lineItem),
+				submitScore
+			}
+		}
+		mockLti13Provider = { getLaunchContext: jest.fn().mockResolvedValue(context) }
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id', getTitle: () => 'Draft' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(mockLti13Provider.getLaunchContext).toHaveBeenCalledWith('signed-launch-context')
+		expect(submitScore).toHaveBeenCalledWith(lineItem.id, {
+			scoreGiven: 80,
+			scoreMaximum: 100,
+			activityProgress: 'Completed',
+			gradingProgress: 'FullyGraded'
+		})
+		expect(result).toMatchObject({
+			launchId: 'launch-id',
+			scoreSent: 0.8,
+			status: 'success',
+			gradebookStatus: 'ok_gradebook_matches_assessment_score',
+			dbStatus: 'recorded'
+		})
+	})
+
+	test('does not attempt AGS when a launch has a line-items endpoint but no line-item ID', async () => {
+		const now = moment().toISOString()
+		db.one
+			.mockResolvedValueOnce({
+				id: 'assessment-score-id',
+				userId: 'user-id',
+				draftId: 'draft-id',
+				contentId: 'content-id',
+				assessmentId: 'assessment-id',
+				attemptId: 'attempt-id',
+				score: 75,
+				isPreview: false
+			})
+			.mockResolvedValueOnce({ id: 'ags-score-record-id' })
+		db.oneOrNone.mockResolvedValueOnce(null).mockResolvedValueOnce({
+			id: 'launch-without-line-item-id',
+			data: {
+				obojoboLti1p3: {
+					launchContext: 'signed-module-context',
+					lineItemId: null,
+					scoreImportable: true
+				},
+				'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+					lineitems: 'https://canvas.example/line_items'
+				}
+			},
+			lti_key: 'canvas-client-id',
+			created_at: now,
+			draft_content_id: 'content-id'
+		})
+		insertEvent.mockResolvedValue(true)
+		const getLaunchContext = jest.fn()
+		mockLti13Provider = { getLaunchContext }
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id', getTitle: () => 'Draft' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(getLaunchContext).not.toHaveBeenCalled()
+		expect(result).toMatchObject({
+			scoreSent: null,
+			status: 'not_attempted_no_outcome_service_for_launch',
+			gradebookStatus: 'ok_no_outcome_service',
+			dbStatus: 'recorded'
+		})
+		expect(db.one).toHaveBeenLastCalledWith(
+			expect.stringContaining('INSERT INTO lti_assessment_scores'),
+			expect.objectContaining({
+				scoreSent: null,
+				scoreSentStatus: 'not_attempted_no_outcome_service_for_launch',
+				gradebookStatus: 'ok_no_outcome_service'
+			})
+		)
+	})
+
+	test('does not send an AGS score for a module item launch even when score import is enabled', async () => {
+		const now = moment().toISOString()
+		db.one
+			.mockResolvedValueOnce({
+				id: 'assessment-score-id',
+				userId: 'user-id',
+				draftId: 'draft-id',
+				contentId: 'content-id',
+				assessmentId: 'assessment-id',
+				attemptId: 'attempt-id',
+				score: 80,
+				isPreview: false
+			})
+			.mockResolvedValueOnce({ id: 'ags-score-record-id' })
+		db.oneOrNone.mockResolvedValueOnce(null).mockResolvedValueOnce({
+			id: 'module-launch-id',
+			data: {
+				obojoboLti1p3: {
+					launchContext: 'signed-module-context',
+					lineItemId: null,
+					scoreImportable: true
+				}
+			},
+			lti_key: 'canvas-client-id',
+			created_at: now,
+			draft_content_id: 'content-id'
+		})
+		insertEvent.mockResolvedValue(true)
+
+		const getLaunchContext = jest.fn()
+		mockLti13Provider = { getLaunchContext }
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id', getTitle: () => 'Draft' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(getLaunchContext).not.toHaveBeenCalled()
+		expect(result.status).toBe('not_attempted_no_outcome_service_for_launch')
+		expect(result.scoreSent).toBeNull()
+		expect(result.gradebookStatus).toBe('ok_no_outcome_service')
+		expect(db.one).toHaveBeenLastCalledWith(
+			expect.stringContaining('INSERT INTO lti_assessment_scores'),
+			expect.objectContaining({
+				scoreSent: null,
+				scoreSentStatus: 'not_attempted_no_outcome_service_for_launch',
+				gradebookStatus: 'ok_no_outcome_service'
+			})
+		)
+	})
+
+	test('sendHighestAssessmentScore errors when LTI 1.3 provider is not initialized', async () => {
+		const now = moment().toISOString()
+		mockLti13Provider = null
+		mockSendAssessScoreDBCalls(100, null, now, true, true)
+
+		db.oneOrNone.mockReset()
+		db.oneOrNone
+			.mockResolvedValueOnce(null) // no prior successful send
+			.mockResolvedValueOnce({
+				id: 'lti13-launch-id',
+				data: {
+					obojoboLti1p3: {
+						launchContext: 'signed-launch-context',
+						lineItemId: 'ags-line-item-id',
+						scoreImportable: true
+					},
+					'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+						lineitem: 'ags-line-item-id'
+					}
+				},
+				lti_key: 'canvas-client-id',
+				created_at: now,
+				draft_content_id: 'content-id'
+			})
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(result.status).toBe('error_replace_result_failed')
+		expect(result.gradebookStatus).toBe('error_newer_assessment_score_unsent')
+		expect(result.dbStatus).toBe('recorded')
+		expect(logger.error).toHaveBeenCalledWith(
+			'LTI AGS score submission failed',
+			expect.objectContaining({ message: 'LTI 1.3 provider is not initialized' })
+		)
+	})
+
+	test('resolveAgsLineItem errors when AGS is not available for a given LTI launch', async () => {
+		const context = {
+			idToken: { services: { assignmentAndGrades: { lineItemId: 'ags-line-item-id' } } },
+			grading: {
+				isAvailable: () => false,
+				getLineItemById: jest.fn(),
+				submitScore: jest.fn()
+			}
+		}
+		mockLti13Provider = { getLaunchContext: jest.fn().mockResolvedValue(context) }
+
+		const now = moment().toISOString()
+		mockSendAssessScoreDBCalls(100, null, now, true, true)
+
+		db.oneOrNone.mockReset()
+		db.oneOrNone
+			.mockResolvedValueOnce(null) // no prior successful send
+			.mockResolvedValueOnce({
+				id: 'lti13-launch-id',
+				data: {
+					obojoboLti1p3: {
+						launchContext: 'signed-launch-context',
+						lineItemId: 'ags-line-item-id',
+						scoreImportable: true
+					},
+					'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+						lineitem: 'ags-line-item-id'
+					}
+				},
+				lti_key: 'canvas-client-id',
+				created_at: now,
+				draft_content_id: 'content-id'
+			})
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(result.status).toBe('error_replace_result_failed')
+		expect(result.gradebookStatus).toBe('error_newer_assessment_score_unsent')
+		expect(result.dbStatus).toBe('recorded')
+		expect(logger.error).toHaveBeenCalledWith(
+			'LTI AGS score submission failed',
+			expect.objectContaining({ message: 'AGS is not available for this LTI launch' })
+		)
+	})
+
+	test('resolveAgsLineItem errors when an AGS line item has a non-finite maximum score', async () => {
+		const context = {
+			idToken: { services: { assignmentAndGrades: { lineItemId: 'ags-line-item-id' } } },
+			grading: {
+				isAvailable: () => true,
+				getLineItemById: jest.fn().mockResolvedValue({ scoreMaximum: Infinity }),
+				submitScore: jest.fn()
+			}
+		}
+		mockLti13Provider = { getLaunchContext: jest.fn().mockResolvedValue(context) }
+
+		const now = moment().toISOString()
+		mockSendAssessScoreDBCalls(100, null, now, true, true)
+
+		db.oneOrNone.mockReset()
+		db.oneOrNone
+			.mockResolvedValueOnce(null) // no prior successful send
+			.mockResolvedValueOnce({
+				id: 'lti13-launch-id',
+				data: {
+					obojoboLti1p3: {
+						launchContext: 'signed-launch-context',
+						lineItemId: 'ags-line-item-id',
+						scoreImportable: true
+					},
+					'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+						lineitem: 'ags-line-item-id'
+					}
+				},
+				lti_key: 'canvas-client-id',
+				created_at: now,
+				draft_content_id: 'content-id'
+			})
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(result.status).toBe('error_replace_result_failed')
+		expect(result.gradebookStatus).toBe('error_newer_assessment_score_unsent')
+		expect(result.dbStatus).toBe('recorded')
+		expect(logger.error).toHaveBeenCalledWith(
+			'LTI AGS score submission failed',
+			expect.objectContaining({ message: 'AGS line item has an invalid score maximum' })
+		)
+	})
+	test('resolveAgsLineItem errors when an AGS line item has an negative maximum score', async () => {
+		const context = {
+			idToken: { services: { assignmentAndGrades: { lineItemId: 'ags-line-item-id' } } },
+			grading: {
+				isAvailable: () => true,
+				getLineItemById: jest.fn().mockResolvedValue({ scoreMaximum: -1 }),
+				submitScore: jest.fn()
+			}
+		}
+		mockLti13Provider = { getLaunchContext: jest.fn().mockResolvedValue(context) }
+
+		const now = moment().toISOString()
+		mockSendAssessScoreDBCalls(100, null, now, true, true)
+
+		db.oneOrNone.mockReset()
+		db.oneOrNone
+			.mockResolvedValueOnce(null) // no prior successful send
+			.mockResolvedValueOnce({
+				id: 'lti13-launch-id',
+				data: {
+					obojoboLti1p3: {
+						launchContext: 'signed-launch-context',
+						lineItemId: 'ags-line-item-id',
+						scoreImportable: true
+					},
+					'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+						lineitem: 'ags-line-item-id'
+					}
+				},
+				lti_key: 'canvas-client-id',
+				created_at: now,
+				draft_content_id: 'content-id'
+			})
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(result.status).toBe('error_replace_result_failed')
+		expect(result.gradebookStatus).toBe('error_newer_assessment_score_unsent')
+		expect(result.dbStatus).toBe('recorded')
+		expect(logger.error).toHaveBeenCalledWith(
+			'LTI AGS score submission failed',
+			expect.objectContaining({ message: 'AGS line item has an invalid score maximum' })
+		)
+	})
+
+	test('sendAgsScore errors when a launch has no launch context', async () => {
+		const context = {
+			idToken: { services: { assignmentAndGrades: { lineItemId: 'ags-line-item-id' } } },
+			grading: {
+				isAvailable: () => true,
+				getLineItemById: jest.fn(),
+				submitScore: jest.fn()
+			}
+		}
+		mockLti13Provider = { getLaunchContext: jest.fn().mockResolvedValue(context) }
+
+		const now = moment().toISOString()
+		mockSendAssessScoreDBCalls(100, null, now, true, true)
+
+		db.oneOrNone.mockReset()
+		db.oneOrNone
+			.mockResolvedValueOnce(null) // no prior successful send
+			.mockResolvedValueOnce({
+				id: 'lti13-launch-id',
+				data: {
+					obojoboLti1p3: {
+						launchContext: null,
+						lineItemId: 'ags-line-item-id',
+						scoreImportable: true
+					},
+					'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint': {
+						lineitem: 'ags-line-item-id'
+					}
+				},
+				lti_key: 'canvas-client-id',
+				created_at: now,
+				draft_content_id: 'content-id'
+			})
+
+		const result = await lti.sendHighestAssessmentScore(
+			'user-id',
+			{ draftId: 'draft-id', contentId: 'content-id' },
+			'assessment-id',
+			false,
+			'resource-link-id'
+		)
+
+		expect(result.status).toBe('error_replace_result_failed')
+		expect(result.gradebookStatus).toBe('error_newer_assessment_score_unsent')
+		expect(result.dbStatus).toBe('recorded')
+		expect(logger.error).toHaveBeenCalledWith(
+			'LTI AGS score submission failed',
+			expect.objectContaining({ message: 'No launch found' })
+		)
 	})
 })

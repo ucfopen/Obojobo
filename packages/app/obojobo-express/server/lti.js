@@ -45,6 +45,7 @@ const GRADEBOOK_STATUS_OK_PREVIEW_MODE /*           */ = 'ok_preview_mode'
 const OUTCOME_TYPE_UNKNOWN = 'unknownOutcome'
 const OUTCOME_TYPE_NO_OUTCOME = 'noOutcome'
 const OUTCOME_TYPE_HAS_OUTCOME = 'hasOutcome'
+const LTI_AGS_ENDPOINT_CLAIM = 'https://purl.imsglobal.org/spec/lti-ags/claim/endpoint'
 
 const SCORE_TYPE_NULL = 'nullScore'
 const SCORE_TYPE_INVALID = 'invalidScore'
@@ -402,7 +403,7 @@ const retrieveLtiLaunch = function(userId, draftId, logId, resourceLinkId) {
 		FROM launches
 		WHERE user_id = $[userId]
 		AND draft_id = $[draftId]
-		AND data ->> 'resource_link_id' = $[resourceLinkId]
+		AND data -> 'https://purl.imsglobal.org/spec/lti/claim/resource_link' ->> 'id' = $[resourceLinkId]
 		AND type = 'lti'
 		ORDER BY created_at DESC
 		LIMIT 1
@@ -419,10 +420,18 @@ const retrieveLtiLaunch = function(userId, draftId, logId, resourceLinkId) {
 				result.error = Error(ERROR_FATAL_NO_LAUNCH_FOUND)
 			} else {
 				result.id = dbResult.id
+				result.data = dbResult.data
 				result.reqVars = dbResult.data
 				result.key = dbResult.lti_key
 				result.createdAt = dbResult.created_at
 				result.contentId = dbResult.draft_content_id
+				const lti1p3data = dbResult.data && dbResult.data.obojoboLti1p3
+				const agsEndpoint = dbResult.data && dbResult.data[LTI_AGS_ENDPOINT_CLAIM]
+				result.isLti13 = Boolean(lti1p3data)
+				result.launchContext = lti1p3data ? lti1p3data.launchContext : null
+				result.lineItemId =
+					(lti1p3data && lti1p3data.lineItemId) || (agsEndpoint && agsEndpoint.lineitem) || null
+				result.scoreImportable = lti1p3data ? lti1p3data.scoreImportable === true : false
 			}
 
 			if (isLaunchExpired(result.createdAt)) {
@@ -628,6 +637,44 @@ const logAndGetStatusForError = function(error, requiredData, logId) {
 	return result
 }
 
+const getProviderForLti1p3 = () => {
+	const providerFactory = require('./lti1p3_provider')
+	const provider = providerFactory.getProvider()
+	if (!provider) throw Error('LTI 1.3 provider is not initialized')
+	return provider
+}
+
+const resolveAgsLineItem = async (context, launch) => {
+	if (!context.grading.isAvailable()) {
+		throw Error('AGS is not available for this LTI launch')
+	}
+
+	const lineItemId = launch.lineItemId
+	const lineItem = await context.grading.getLineItemById(lineItemId)
+
+	if (!Number.isFinite(lineItem.scoreMaximum) || lineItem.scoreMaximum <= 0) {
+		throw Error('AGS line item has an invalid score maximum')
+	}
+
+	return { lineItemId, scoreMaximum: lineItem.scoreMaximum }
+}
+
+const sendAgsScore = async (launch, normalizedScore) => {
+	if (!launch.launchContext) throw Error(ERROR_FATAL_NO_LAUNCH_FOUND)
+	const provider = getProviderForLti1p3()
+	const context = await provider.getLaunchContext(launch.launchContext)
+	const lineItem = await resolveAgsLineItem(context, launch)
+
+	await context.grading.submitScore(lineItem.lineItemId, {
+		scoreGiven: normalizedScore * lineItem.scoreMaximum,
+		scoreMaximum: lineItem.scoreMaximum,
+		activityProgress: 'Completed',
+		gradingProgress: 'FullyGraded'
+	})
+
+	return true
+}
+
 //
 // MAIN METHOD:
 //
@@ -671,7 +718,18 @@ const sendHighestAssessmentScore = async (
 		result.launchId = requiredDataResult.launch ? requiredDataResult.launch.id : null
 
 		requiredData = requiredDataResult
-		outcomeData = getOutcomeServiceForLaunch(requiredData.launch)
+		if (requiredData.launch && requiredData.launch.isLti13) {
+			const hasLineItemId = Boolean(requiredData.launch.lineItemId)
+			outcomeData = {
+				error: null,
+				outcomeService: null,
+				serviceURL: null,
+				resultSourcedId: null,
+				type: hasLineItemId ? OUTCOME_TYPE_HAS_OUTCOME : OUTCOME_TYPE_NO_OUTCOME
+			}
+		} else {
+			outcomeData = getOutcomeServiceForLaunch(requiredData.launch)
+		}
 
 		result.outcomeServiceURL = outcomeData.serviceURL
 
@@ -702,10 +760,20 @@ const sendHighestAssessmentScore = async (
 			logId
 		)
 
-		const ltiRequestResult = await sendReplaceResultRequest(
-			outcomeData.outcomeService,
-			requiredData.ltiScoreToSend
-		)
+		let ltiRequestResult
+		if (requiredData.launch.isLti13) {
+			try {
+				ltiRequestResult = await sendAgsScore(requiredData.launch, requiredData.ltiScoreToSend)
+			} catch (error) {
+				logger.error('LTI AGS score submission failed', error)
+				throw Error(ERROR_FATAL_REPLACE_RESULT_FAILED)
+			}
+		} else {
+			ltiRequestResult = await sendReplaceResultRequest(
+				outcomeData.outcomeService,
+				requiredData.ltiScoreToSend
+			)
+		}
 
 		logger.info(`LTI replaceResult response`, ltiRequestResult, logId)
 

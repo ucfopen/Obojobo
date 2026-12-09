@@ -3,6 +3,13 @@ const ltiLaunch = require('obojobo-express/server/express_lti_launch')
 const allowImportDefault = require('obojobo-express/server/config').general.allowImportDefault
 const { requireCanViewEditor } = require('obojobo-express/server/express_validators')
 
+const passLti13LaunchToProvider = (req, res, next) => {
+	if (typeof req.body?.id_token === 'string' && typeof req.body?.state === 'string') {
+		return next('route')
+	}
+	next()
+}
+
 const showModuleSelector = (req, res) => {
 	try {
 		let returnUrl = null // REQUIRED: will hold the return url sent via LTI
@@ -35,7 +42,7 @@ const showModuleSelector = (req, res) => {
 // mounted as /lti/canvas/resource_selection
 router
 	.route('/canvas/resource_selection')
-	.post([ltiLaunch.assignmentSelection, requireCanViewEditor])
+	.post([passLti13LaunchToProvider, ltiLaunch.assignmentSelection, requireCanViewEditor])
 	.post(showModuleSelector)
 
 // mounted as /lti/canvas/editor_button

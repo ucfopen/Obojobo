@@ -16,6 +16,12 @@ jest.mock(
 	}),
 	{ virtual: true }
 )
+const mockProviderStart = jest.fn()
+jest.mock('./lti1p3_provider', () => {
+	return jest.fn().mockImplementation(() => ({
+		start: mockProviderStart
+	}))
+})
 
 const mockOn = jest.fn().mockImplementation(() => {})
 let mockOnCallback
@@ -80,6 +86,7 @@ describe('obo express', () => {
 		expect(mockApp.use).toHaveBeenCalledWith(oboRequire('server/express_load_balancer_helper'))
 		expect(mockApp.use).toHaveBeenCalledWith(oboRequire('server/express_current_user'))
 		expect(mockApp.use).toHaveBeenCalledWith('/', oboRequire('server/express_response_decorator'))
+		expect(mockProviderStart).toHaveBeenCalled()
 	})
 
 	test('returns an express application', () => {

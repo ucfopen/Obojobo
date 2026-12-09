@@ -237,6 +237,7 @@ describe('api visits route', () => {
 		}
 
 		const launch = {
+			id: 'launch-id',
 			reqVars: {
 				lis_outcome_service_url: 'obojobo.com'
 			}
@@ -276,7 +277,7 @@ describe('api visits route', () => {
 			  "extensions": Array [],
 			  "isPreviewing": true,
 			  "lti": Object {
-			    "lisOutcomeServiceUrl": null,
+			    "id": null,
 			  },
 			  "visitId": "00000000-0000-0000-0000-000000000000",
 			}
@@ -292,6 +293,7 @@ describe('api visits route', () => {
 		mockCurrentUser = { id: 99 }
 		// resolve ltiLaunch lookup
 		const launch = {
+			id: 'launch-id',
 			reqVars: {
 				lis_outcome_service_url: 'obojobo.com'
 			}
@@ -323,6 +325,7 @@ describe('api visits route', () => {
 		mockCurrentUser = { id: 99 }
 		// resolve ltiLaunch lookup
 		const launch = {
+			id: 'launch-id',
 			reqVars: {
 				lis_outcome_service_url: 'obojobo.com'
 			}
@@ -348,7 +351,7 @@ describe('api visits route', () => {
 			})
 	})
 
-	test('/start fails when theres no outcome service url', () => {
+	test('/start fails when there is no corresponding LTI launch', () => {
 		expect.assertions(5)
 		// resolve ltiLaunch lookup
 		ltiUtil.retrieveLtiLaunch.mockResolvedValueOnce({})
@@ -366,10 +369,7 @@ describe('api visits route', () => {
 				expect(response.statusCode).toBe(403)
 				expect(response.body).toHaveProperty('status', 'error')
 				expect(response.body.value).toHaveProperty('type', 'reject')
-				expect(response.body.value).toHaveProperty(
-					'message',
-					"Cannot read properties of undefined (reading 'lis_outcome_service_url')"
-				)
+				expect(response.body.value).toHaveProperty('message', 'LTI launch not found for visit')
 			})
 	})
 
@@ -377,6 +377,7 @@ describe('api visits route', () => {
 		expect.assertions(4)
 		// resolve ltiLaunch lookup
 		const launch = {
+			id: 'launch-id',
 			reqVars: {
 				lis_outcome_service_url: 'howtune.com'
 			}
@@ -407,6 +408,7 @@ describe('api visits route', () => {
 		expect.assertions(3)
 		// resolve ltiLaunch lookup
 		const launch = {
+			id: 'launch-id',
 			reqVars: {
 				lis_outcome_service_url: 'howtune.com'
 			}

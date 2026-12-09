@@ -5,28 +5,48 @@
 			"Administrator",
 			"ContentDeveloper",
 			"urn:lti:instrole:ims/lis/Administrator",
-			"urn:lti:role:ims/lis/TeachingAssistant"
+			"urn:lti:role:ims/lis/TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
 		],
 		"canEditDrafts": [
 			"Instructor",
 			"Administrator",
 			"ContentDeveloper",
 			"urn:lti:instrole:ims/lis/Administrator",
-			"urn:lti:role:ims/lis/TeachingAssistant"
+			"urn:lti:role:ims/lis/TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
 		],
 		"canDeleteDrafts": [
 			"Instructor",
 			"Administrator",
 			"ContentDeveloper",
 			"urn:lti:instrole:ims/lis/Administrator",
-			"urn:lti:role:ims/lis/TeachingAssistant"
+			"urn:lti:role:ims/lis/TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
 		],
 		"canCreateDrafts": [
 			"Instructor",
 			"Administrator",
 			"ContentDeveloper",
 			"urn:lti:instrole:ims/lis/Administrator",
-			"urn:lti:role:ims/lis/TeachingAssistant"
+			"urn:lti:role:ims/lis/TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor"
 		],
 		"canPreviewDrafts": [
 			"Instructor",
@@ -35,9 +55,20 @@
 			"urn:lti:instrole:ims/lis/Administrator",
 			"urn:lti:role:ims/lis/TeachingAssistant",
 			"Observer",
-			"urn:lti:instrole:ims/lis/Observer"
+			"urn:lti:instrole:ims/lis/Observer",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership/Instructor#TeachingAssistant",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#ContentDeveloper",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Administrator",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Instructor",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Observer"
 		],
-		"canViewAsStudent": ["Learner", "urn:lti:role:ims/lis/Learner"],
+		"canViewAsStudent": [
+			"Learner",
+			"urn:lti:role:ims/lis/Learner",
+			"http://purl.imsglobal.org/vocab/lis/v2/membership#Learner",
+			"http://purl.imsglobal.org/vocab/lis/v2/institution/person#Student"
+		],
 		"canViewStatsPage": [],
 		"canViewSystemStats": []
 	},

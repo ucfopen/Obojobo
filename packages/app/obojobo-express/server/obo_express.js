@@ -19,32 +19,37 @@ const currentUserMiddleware = oboRequire('server/express_current_user')
 const currentDocumentMiddleware = oboRequire('server/express_current_document')
 const currentVisitMiddleware = oboRequire('server/express_current_visit')
 const registerChunks = oboRequire('server/express_register_chunks')
-const oboLtiMiddleware = oboRequire('server/obo_ims_lti')
+
 oboRequire('server/viewer/viewer_events')
 // when the parent app is mounted
-app.on('mount', app => {
+app.on('mount', parentApp => {
 	// =========== MIDDLEWARE ===========
-	app.use(loadBalancerHelperMiddleware)
-	app.use(currentUserMiddleware)
-	app.use(currentVisitMiddleware)
-	app.use(currentDocumentMiddleware)
-	app.use(oboLtiMiddleware)
-	app.use('/', responseDecorator)
+	parentApp.use(loadBalancerHelperMiddleware)
+	parentApp.use(currentUserMiddleware)
+	parentApp.use(currentVisitMiddleware)
+	parentApp.use(currentDocumentMiddleware)
+	parentApp.use('/', responseDecorator)
 
 	// =========== ROUTING & CONTROLLERS ===========
-	app.use('/preview', oboRequire('server/routes/preview'))
-	app.use('/view', oboRequire('server/routes/viewer'))
-	app.use('/editor', oboRequire('server/routes/editor'))
-	app.use('/lti', oboRequire('server/routes/lti'))
-	app.use('/api/drafts', oboRequire('server/routes/api/drafts'))
-	app.use('/api/events', oboRequire('server/routes/api/events'))
-	app.use('/api/media', oboRequire('server/routes/api/media'))
-	app.use('/api/visits', oboRequire('server/routes/api/visits'))
-	app.use('/api/locks', oboRequire('server/routes/api/locks'))
-	app.use('/profile', oboRequire('server/routes/profile'))
+	parentApp.use('/preview', oboRequire('server/routes/preview'))
+	parentApp.use('/view', oboRequire('server/routes/viewer'))
+	parentApp.use('/editor', oboRequire('server/routes/editor'))
+	parentApp.use('/lti', oboRequire('server/routes/lti'))
+	parentApp.use('/api/drafts', oboRequire('server/routes/api/drafts'))
+	parentApp.use('/api/events', oboRequire('server/routes/api/events'))
+	parentApp.use('/api/media', oboRequire('server/routes/api/media'))
+	parentApp.use('/api/visits', oboRequire('server/routes/api/visits'))
+	parentApp.use('/api/locks', oboRequire('server/routes/api/locks'))
+	parentApp.use('/profile', oboRequire('server/routes/profile'))
 
 	// =========== REGISTER OBOJOBO DRAFT CHUNKS ===========
-	registerChunks(app)
+	registerChunks(parentApp)
+
+	// The parent middleware is now registered, and this same mount path is used in production and
+	// webpack development. Create Ltijs's routes on the Obojobo sub-app, then initialize its backend.
+	// The custom HTTP handler gates Ltijs requests on readiness instead of awaiting this mount event.
+	const lti13Provider = oboRequire('server/lti1p3_provider')(parentApp)
+	lti13Provider.start()
 })
 
 module.exports = app

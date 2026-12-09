@@ -1,7 +1,6 @@
 import '../css/module-selector.scss'
 ;(function() {
 	// settings set by the view
-	const SETTINGS_IS_ASSIGNMENT = __isAssignment // eslint-disable-line no-undef
 	const TAB_COMMUNITY = 'Community Library'
 	const TAB_PERSONAL = 'My Modules'
 	const SECTION_MODULE_SELECT = 'section-module-selection'
@@ -28,7 +27,6 @@ import '../css/module-selector.scss'
 	let searchIntervalId = -1
 	let section = null
 	let selectedItem = null
-	let allowScorePassback
 	let sectionState = null
 
 	function empty(el) {
@@ -216,7 +214,7 @@ import '../css/module-selector.scss'
 				clearInterval(intervalId)
 				finishProgressBarAndSubmit()
 			}
-		}, 200)
+		}, 100)
 	}
 
 	function finishProgressBarAndSubmit() {
@@ -224,42 +222,13 @@ import '../css/module-selector.scss'
 		progressBarContainerEl.querySelector('span').innerHTML = 'Success!'
 		progressBarValueEl.style.width = '100%'
 		setTimeout(() => {
-			const ltiData = buildContentItem(
-				selectedItem.title,
-				buildLaunchUrl(selectedItem.draftId),
-				SETTINGS_IS_ASSIGNMENT
-			)
+			const allowGradeImport =
+				document.querySelector("input[name='allow_import']:checked").value === '1'
 			const formEl = document.getElementById('submit-form')
-			formEl.querySelector('input[name=content_items]').value = JSON.stringify(ltiData)
+			formEl.querySelector('input[name=allowGradeImport]').value = allowGradeImport ? '1' : '0'
+			formEl.querySelector('input[name=selectedDraft]').value = JSON.stringify(selectedItem)
 			formEl.submit()
 		}, 1000)
-	}
-
-	function buildContentItem(title, url, isAssignment = false) {
-		const specialTitle = isAssignment ? title : title + " (doesn't send scores to gradebook)"
-		return {
-			'@context': 'http://purl.imsglobal.org/ctx/lti/v1/ContentItem',
-			'@graph': [
-				{
-					'@type': 'LtiLinkItem',
-					url: url,
-					title: specialTitle,
-					placementAdvice: {
-						presentationDocumentTarget: 'window'
-					}
-				}
-			]
-		}
-	}
-
-	function buildLaunchUrl(draftId) {
-		return (
-			window.location.origin +
-			'/view/' +
-			draftId +
-			'?score_import=' +
-			(allowScorePassback ? 'true' : 'false')
-		)
 	}
 
 	// list pages
@@ -403,8 +372,6 @@ import '../css/module-selector.scss'
 
 		document.getElementById('finish-button').addEventListener('click', event => {
 			event.preventDefault()
-			allowScorePassback =
-				document.querySelector("input[name='allow_import']:checked").value === '1'
 			gotoSection(SECTION_PRE_PROGRESS)
 		})
 
